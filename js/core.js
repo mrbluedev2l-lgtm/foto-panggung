@@ -70,7 +70,7 @@ const state = {
   gasApiUrl: GLOBAL_CONFIG.GAS_API_URL || "",
   newBadgeDurationMs: (GLOBAL_CONFIG.NEW_BADGE_MINUTES || 10) * 60 * 1000,
   autoRefreshTimer: null,
-  autoRefreshIntervalMs: 20000,
+  autoRefreshIntervalMs: 60000,
   isAutoRefreshing: false,
   photoRotations: {},
   driveSubfolders: []

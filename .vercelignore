@@ -1,0 +1,9 @@
+# Abaikan folder sementara, skrip pengujian, dokumentasi, dan file Apps Script agar tidak ikut ter-deploy ke Vercel
+scratch/
+*.md
+*.gs
+external_referer_thumb.jpg
+real_thumb_23.jpg
+.git/
+node_modules/
+

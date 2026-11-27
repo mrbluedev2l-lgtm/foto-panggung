@@ -166,8 +166,8 @@
         if (customPbUrl) targetUrl = customPbUrl;
       }
 
-      // SIMPAN PERMANEN KE SCRIPT PROPERTIES & SHEET AGAR TIDAK TER-RESET
-      if (state.gasApiUrl) {
+      // SIMPAN PERMANEN KE SCRIPT PROPERTIES & SHEET HANYA SAAT SINKRONISASI MANUAL ADMIN (Bukan silent auto-refresh)
+      if (!isSilent && state.isAdminLoggedIn && state.gasApiUrl) {
         const pbCat = Array.isArray(state.customCategories) ? state.customCategories.find(function(c) {
           return c && (c.isPhotobooth === true || c.id === "special_photobooth" || String(c.name || "").trim().toLowerCase().includes("photobooth"));
         }) : null;
@@ -386,7 +386,6 @@
     function prefetchCategoryPhotos(cat, targetUrl) {
       if (!state.categoryPhotosMap) state.categoryPhotosMap = {};
       if (!state.categoryPhotosUrlMap) state.categoryPhotosUrlMap = {};
-      if (state.categoryPhotosMap[cat] && state.categoryPhotosMap[cat].length > 0 && (!targetUrl || state.categoryPhotosUrlMap[cat] === targetUrl)) return;
 
       const isPbCat = Boolean((cat && cat.toLowerCase().includes("photobooth")) ||
         (Array.isArray(state.customCategories) && state.customCategories.some(function(c) {
@@ -394,11 +393,14 @@
         })));
 
       const effectiveUrl = targetUrl || (isPbCat ? (state.activeConfig.PHOTOBOOTH_URL || "") : "");
-      if (effectiveUrl) {
-        fetchMultiVendorPhotos(cat, effectiveUrl, function(photos) {
-          updateCategoryPillCount(cat, photos.length);
-        });
-      }
+      if (!effectiveUrl) return;
+      if (state.categoryPhotosUrlMap[cat] === effectiveUrl) return;
+
+      // Tandai langsung agar tidak memicu prefetch ganda saat auto-refresh atau kategori masih kosong
+      state.categoryPhotosUrlMap[cat] = effectiveUrl;
+      fetchMultiVendorPhotos(cat, effectiveUrl, function(photos) {
+        updateCategoryPillCount(cat, photos.length);
+      });
     }
 
     function applyNewBadgeDeltaDetection(cat, photos) {

@@ -1,3 +1,20 @@
+// Cache cookie sesi di memori container serverless (mengurangi hit ke origin & menjaga URL thumbnail deterministik untuk Edge Cache)
+const eventCookieCache = new Map();
+const COOKIE_TTL_MS = 10 * 60 * 1000;
+
+function getCachedCookie(key) {
+  const entry = eventCookieCache.get(key);
+  if (entry && (Date.now() - entry.ts < COOKIE_TTL_MS)) {
+    return entry.cookie;
+  }
+  return "";
+}
+
+function setCachedCookie(key, cookie) {
+  if (!key || !cookie) return;
+  eventCookieCache.set(key, { cookie, ts: Date.now() });
+}
+
 function extractCleanCookies(rawSetCookie) {
   if (!rawSetCookie) return "";
   const parts = [];
@@ -15,20 +32,22 @@ export default async function handler(req, res) {
   if (action === "media" || action === "video" || action === "download" || action === "thumb") {
     const hostOrigin = reqOrigin || "https://x1.kingphotobooth.co";
 
-    // A. JALUR CEPAT THUMBNAIL LANGSUNG DENGAN SESSION COOKIE DARI QUERY / REFERER
+    // A. JALUR CEPAT THUMBNAIL LANGSUNG DENGAN SESSION COOKIE TER-CACHE
     if (action === "thumb" && thumbPath) {
       try {
+        const refPage = eventUrl ? decodeURIComponent(eventUrl) : `${hostOrigin}/`;
         let cookieHeader = "";
         if (reqCk) {
           cookieHeader = Buffer.from(reqCk, "base64url").toString("utf-8");
+        } else {
+          cookieHeader = getCachedCookie(refPage);
         }
 
         const decodedPath = decodeURIComponent(thumbPath);
         const fullThumbUrl = decodedPath.startsWith("http") ? decodedPath : (hostOrigin + decodedPath);
 
-        // Jika cookie belum ada atau kadaluarsa, dapatkan dari event atau origin
+        // Jika cookie belum ada atau kadaluarsa, dapatkan dari event atau origin lalu simpan di cache memori
         if (!cookieHeader) {
-          const refPage = eventUrl ? decodeURIComponent(eventUrl) : `${hostOrigin}/`;
           const initRes = await fetch(refPage, {
             headers: {
               "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -37,6 +56,7 @@ export default async function handler(req, res) {
           });
           const rawCookies = initRes.headers.get("set-cookie") || "";
           cookieHeader = extractCleanCookies(rawCookies);
+          if (cookieHeader) setCachedCookie(refPage, cookieHeader);
         }
 
         const refererUrl = eventUrl ? decodeURIComponent(eventUrl) : `${hostOrigin}/`;
@@ -138,7 +158,7 @@ export default async function handler(req, res) {
       const streamRes = await fetch(mediaUrl, { headers: mediaHeaders });
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Content-Type", streamRes.headers.get("content-type") || (isVideo ? "video/mp4" : "image/jpeg"));
-      res.setHeader("Cache-Control", isVideo ? "public, max-age=3600" : "public, max-age=86400, s-maxage=604800");
+      res.setHeader("Cache-Control", isVideo ? "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400" : "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400");
 
       const contentLen = streamRes.headers.get("content-length");
       if (contentLen) res.setHeader("Content-Length", contentLen);
@@ -184,10 +204,12 @@ export default async function handler(req, res) {
       return res.status(response.status).json({ success: false, message: "HTTP " + response.status });
     }
 
-    // Ambil session cookie event Kingphotobooth agar thumbnail bisa diproxy secara instan
+    // Simpan cookie sesi di memori container agar request thumb tidak perlu membawa ?ck= yang memecah Edge Cache
     const setCookieHeader = response.headers.get("set-cookie") || "";
     const cleanEventCookies = extractCleanCookies(setCookieHeader);
-    const b64Cookie = cleanEventCookies ? Buffer.from(cleanEventCookies).toString("base64url") : "";
+    if (cleanEventCookies) {
+      setCachedCookie(targetUrl, cleanEventCookies);
+    }
 
     const html = await response.text();
     const match = html.match(/const\s+ITEMS\s*=\s*(\[[\s\S]*?\]);/);
@@ -199,11 +221,10 @@ export default async function handler(req, res) {
     const photos = rawItems.map(function(it, idx) {
       const isVideo = Boolean(it.is_video);
       
-      // Thumbnail dialirkan lewat internal proxy terotentikasi agar lolos dari anti-hotlink vendor
+      // Thumbnail dialirkan lewat internal proxy dengan URL deterministik agar 100% ter-cache di Vercel Edge CDN
       let thumbProxyUrl = "";
       if (it.thumb) {
-        const ckParam = b64Cookie ? `&ck=${b64Cookie}` : "";
-        thumbProxyUrl = `/api/kingphotobooth?action=thumb&path=${encodeURIComponent(it.thumb)}&event=${encodeURIComponent(targetUrl)}&origin=${encodeURIComponent(origin)}${ckParam}`;
+        thumbProxyUrl = `/api/kingphotobooth?action=thumb&path=${encodeURIComponent(it.thumb)}&event=${encodeURIComponent(targetUrl)}&origin=${encodeURIComponent(origin)}`;
       } else if (it.share_token || it.id) {
         thumbProxyUrl = `/api/kingphotobooth?action=thumb&token=${encodeURIComponent(it.share_token || it.id)}&origin=${encodeURIComponent(origin)}`;
       }

@@ -247,6 +247,8 @@ function loadFallbackData(reason) {
 function startLiveAutoRefresh() {
   if (state.autoRefreshTimer) clearInterval(state.autoRefreshTimer);
   state.autoRefreshTimer = setInterval(function() {
+    // Hemat kuota server & baterai: Jangan polling saat tab browser tersembunyi/tidak aktif
+    if (typeof document !== "undefined" && document.hidden) return;
     syncFromSpreadsheetGViz(function() {
       if (!state.isAutoRefreshing) {
         triggerActiveCategoryRefresh(false, true);
@@ -604,7 +606,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
   // 3. HIGH SPEED PARALLEL BOOTSTRAP (Zero Lag & Anti-Stuck)
   Promise.allSettled([
-    fetch("config.json?v=" + Date.now()).then(r => r.json()).catch(() => null),
+    fetch("config.json").then(r => r.json()).catch(() => null),
     new Promise(resolve => syncFromSpreadsheetGViz(resolve))
   ]).then(function([configRes]) {
     if (configRes && configRes.status === "fulfilled" && configRes.value) {
