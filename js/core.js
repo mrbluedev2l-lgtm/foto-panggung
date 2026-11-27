@@ -575,14 +575,8 @@ function isGooglePhotosUrl(url) {
             loadedCats = cfg.CUSTOM_CATEGORIES;
           }
         }
-        if (!Array.isArray(loadedCats) || loadedCats.length === 0) {
-          try {
-            const savedCatsStr = localStorage.getItem("WEDDING_SAVED_CUSTOM_CATEGORIES");
-            if (savedCatsStr) loadedCats = JSON.parse(savedCatsStr);
-          } catch(e) {}
-          if (!Array.isArray(loadedCats) || loadedCats.length === 0) {
-            loadedCats = GLOBAL_CONFIG.CUSTOM_CATEGORIES || [];
-          }
+        if (!Array.isArray(loadedCats)) {
+          loadedCats = [];
         }
         if (Array.isArray(loadedCats)) {
           state.customCategories = loadedCats.filter(function(c) {

@@ -1,32 +1,7 @@
 {
   "ACTIVE_EVENT_ID": "",
   "ALL_PHOTOS_LABEL": "Semua Foto",
-  "ADMIN_ACCOUNTS": [
-    {
-      "id": "usr_superadmin",
-      "username": "admin",
-      "name": "Super Admin",
-      "password": "123",
-      "pin": "111111",
-      "role": "Super Admin"
-    },
-    {
-      "id": "usr_mwid2vkz_759",
-      "username": "ilham",
-      "name": "ilham",
-      "password": "123",
-      "pin": "121212",
-      "role": "Admin"
-    },
-    {
-      "id": "usr_mwii1zmz_598",
-      "username": "Wanta",
-      "name": "Wanta",
-      "password": "123",
-      "pin": "888888",
-      "role": "Admin"
-    }
-  ],
+  "ADMIN_ACCOUNTS": [],
   "EVENTS": [],
   "EVENT_NAME": "",
   "EVENT_DATE": "",
@@ -44,11 +19,11 @@
   "SPREADSHEET_ID": "133_po_5H36hVSwVwGm48pwREPPSowohqvPzauXSEN20",
   "SPREADSHEET_URL": "https://docs.google.com/spreadsheets/d/133_po_5H36hVSwVwGm48pwREPPSowohqvPzauXSEN20/edit",
   "GAS_API_URL": "https://script.google.com/macros/s/AKfycbzGgpibRzZboG9vNrTyxzko5mGkW6LfabNYfBxm2v6c-gO9O_iKLqMocxCZ5GVdiM1l/exec",
-  "DEFAULT_ADMIN_USERNAME": "admin",
-  "ADMIN_USERNAME": "admin",
-  "DEFAULT_ADMIN_PIN": "111111",
+  "DEFAULT_ADMIN_USERNAME": "",
+  "ADMIN_USERNAME": "",
+  "DEFAULT_ADMIN_PIN": "",
   "SLIDESHOW_INTERVAL_SEC": 4,
-  "AUTO_REFRESH_INTERVAL_SEC": 20,
+  "AUTO_REFRESH_INTERVAL_SEC": 60,
   "NEW_BADGE_MINUTES": 10,
   "coverSettings": {
     "enabled": false

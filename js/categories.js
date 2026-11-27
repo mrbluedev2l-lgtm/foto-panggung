@@ -102,7 +102,9 @@
           state.customCategories = currentInputs;
           state.activeConfig.CUSTOM_CATEGORIES = currentInputs;
           try {
-            localStorage.setItem("WEDDING_SAVED_CUSTOM_CATEGORIES", JSON.stringify(currentInputs));
+            if (state.currentEventId) {
+              localStorage.setItem("WEDDING_EVENT_CFG_" + state.currentEventId, JSON.stringify(state.activeConfig));
+            }
           } catch (e) {}
         }
       }

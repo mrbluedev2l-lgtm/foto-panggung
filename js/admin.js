@@ -266,9 +266,9 @@
         state.activeConfig.EVENT_VENUE = activeEv.venue || "";
         state.activeConfig.EVENT_LOGO_URL = activeEv.logoUrl || activeEv.EVENT_LOGO_URL || "";
         state.activeConfig.logoUrl = state.activeConfig.EVENT_LOGO_URL;
-        state.activeConfig.SUBTITLE = activeEv.subtitle || "The Wedding Gallery & Precious Memories";
-        state.activeConfig.WELCOME_MESSAGE = activeEv.welcomeMessage || "Terima kasih atas kehadiran, doa restu, dan kehangatan keluarga serta sahabat terkasih. Silakan nikmati dan unduh momen bahagia kebersamaan kita.";
-        state.activeConfig.FOOTER_MESSAGE = activeEv.footerMessage || "Diabadikan dengan cinta\nTerima kasih atas doa restunya.";
+        state.activeConfig.SUBTITLE = activeEv.subtitle || "";
+        state.activeConfig.WELCOME_MESSAGE = activeEv.welcomeMessage || "";
+        state.activeConfig.FOOTER_MESSAGE = activeEv.footerMessage || "";
         state.activeConfig.ALL_PHOTOS_LABEL = activeEv.allPhotosLabel || "Semua Foto";
         state.allPhotosLabel = state.activeConfig.ALL_PHOTOS_LABEL;
         state.activeConfig.DRIVE_FOLDER_ID = activeEv.driveFolderId || "";
@@ -519,7 +519,6 @@
       const pb = list.find(c => c && (c.isPhotobooth || c.id === 'special_photobooth'));
       if (pb) {
         state.activeConfig.PHOTOBOOTH_URL = pb.url;
-        try { localStorage.setItem("WEDDING_PHOTOBOOTH_URL", pb.url); } catch(e) {}
         const curEv = (state.events || []).find(function(e) { return e && e.id === state.currentEventId; });
         if (curEv) {
           curEv.photoboothUrl = pb.url;
@@ -532,9 +531,6 @@
           } catch(e) {}
         }
       }
-      try {
-        localStorage.setItem("WEDDING_SAVED_CUSTOM_CATEGORIES", JSON.stringify(list));
-      } catch (e) {}
       renderCategoryTabs();
     }
 
@@ -622,12 +618,10 @@
       }
 
       try {
-        const cacheKey = state.currentEventId ? ("WEDDING_EVENT_CFG_" + state.currentEventId) : "WEDDING_ACTIVE_EVENT_CFG";
-        localStorage.setItem(cacheKey, JSON.stringify(state.activeConfig));
-        localStorage.setItem("WEDDING_SAVED_CUSTOM_CATEGORIES", JSON.stringify(customCategoriesList));
-        localStorage.setItem("WEDDING_SAVED_CONFIG", JSON.stringify(state.activeConfig));
+        if (state.currentEventId) {
+          localStorage.setItem("WEDDING_EVENT_CFG_" + state.currentEventId, JSON.stringify(state.activeConfig));
+        }
         localStorage.setItem("WEDDING_EVENTS_REGISTRY", JSON.stringify(state.events));
-        if (allPhotosLabelVal) localStorage.setItem("WEDDING_ALL_PHOTOS_LABEL", allPhotosLabelVal);
       } catch (e) {}
 
       renderCategoryTabs();
@@ -837,26 +831,14 @@
       const select = document.getElementById("adminEventSelect");
       if (!select) return;
 
-      // Pastikan registry memuat event dari localStorage jika ada, lalu sanitasi dari phantom/duplicate event
+      // Pastikan registry memuat event dari localStorage jika ada, murni dari database tanpa hardcode
       try {
-        // Bersihkan storage dari residual key EVT- atau duplicate lama
-        for (let lk = localStorage.length - 1; lk >= 0; lk--) {
-          const keyName = localStorage.key(lk);
-          if (keyName && (keyName.startsWith("WEDDING_EVENT_CFG_EVT-") || keyName === "WEDDING_EVENT_CFG_wilson-felicia")) {
-            localStorage.removeItem(keyName);
-          }
-        }
         const savedRegistry = localStorage.getItem("WEDDING_EVENTS_REGISTRY");
         if (savedRegistry) {
           let parsed = JSON.parse(savedRegistry);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            const hasCanonicalWilson = (state.events || []).some(function(e) { return e && e.id === "wilson-felicia-133"; }) ||
-                                       parsed.some(function(e) { return e && e.id === "wilson-felicia-133"; });
             parsed = parsed.filter(function(e) {
-              if (!e || !e.id) return false;
-              if (String(e.id).startsWith("EVT-")) return false; // Hapus event phantom
-              if (hasCanonicalWilson && e.id === "wilson-felicia") return false; // Hapus duplicate slug lama
-              return true;
+              return Boolean(e && e.id && !String(e.id).startsWith("EVT-"));
             });
             const evMap = new Map();
             (state.events || []).forEach(function(e) { if (e && e.id && !String(e.id).startsWith("EVT-")) evMap.set(e.id, e); });
@@ -866,15 +848,8 @@
         }
       } catch(e) {}
 
-      // Sanitasi final daftar acara:
-      // 1. Singkirkan event liar dengan ID "EVT-"
-      // 2. Jika ada wilson-felicia-133, singkirkan slug lama wilson-felicia
-      const hasWilsonCanonical = (state.events || []).some(function(e) { return e && e.id === "wilson-felicia-133"; });
       state.events = (state.events || []).filter(function(e) {
-        if (!e || !e.id) return false;
-        if (String(e.id).startsWith("EVT-")) return false;
-        if (hasWilsonCanonical && e.id === "wilson-felicia") return false;
-        return true;
+        return Boolean(e && e.id && !String(e.id).startsWith("EVT-"));
       });
 
       if (!Array.isArray(state.events) || state.events.length === 0) {
@@ -914,13 +889,7 @@
         if (!ev || !ev.id) return;
         const opt = document.createElement("option");
         opt.value = ev.id;
-        let rawDate = ev.date;
-        if (!rawDate) {
-          if (ev.id === "andre-fayola-281") rawDate = "22 November 2026";
-          else if (ev.id === "wilson-felicia-133") rawDate = "16 November 2026";
-          else if (ev.id === "tommy-natasha-594") rawDate = "Rabu, 25 November 2026";
-        }
-        const formattedDate = rawDate ? normalizeSheetDate(rawDate) : "";
+        const formattedDate = ev.date ? normalizeSheetDate(ev.date) : "";
         opt.innerText = (ev.name || ev.id) + (formattedDate ? (" (" + formattedDate + ")") : "");
         if (ev.id === state.currentEventId) opt.selected = true;
         select.appendChild(opt);
@@ -970,9 +939,9 @@
           EVENT_VENUE: ev.venue || "",
           EVENT_LOGO_URL: ev.logoUrl || ev.EVENT_LOGO_URL || "",
           logoUrl: ev.logoUrl || ev.EVENT_LOGO_URL || "",
-          SUBTITLE: ev.subtitle || "The Wedding Gallery & Precious Memories",
-          WELCOME_MESSAGE: ev.welcomeMessage || "Terima kasih atas kehadiran, doa restu, dan kehangatan keluarga serta sahabat terkasih. Silakan nikmati dan unduh momen bahagia kebersamaan kita.",
-          FOOTER_MESSAGE: ev.footerMessage || "Diabadikan dengan cinta\nTerima kasih atas doa restunya.",
+          SUBTITLE: ev.subtitle || "",
+          WELCOME_MESSAGE: ev.welcomeMessage || "",
+          FOOTER_MESSAGE: ev.footerMessage || "",
           ALL_PHOTOS_LABEL: ev.allPhotosLabel || "Semua Foto",
           DRIVE_FOLDER_ID: ev.driveFolderId || "",
           PHOTOBOOTH_URL: ev.photoboothUrl || "",
@@ -1727,11 +1696,10 @@
         state.lastLocalCategoryEditTime = Date.now();
 
         try {
-          localStorage.setItem("WEDDING_SAVED_CUSTOM_CATEGORIES", JSON.stringify(customCategoriesList));
-          if (pbUrlVal) localStorage.setItem("WEDDING_PHOTOBOOTH_URL", pbUrlVal);
-          localStorage.setItem("WEDDING_SAVED_CONFIG", JSON.stringify(state.activeConfig));
+          if (state.currentEventId) {
+            localStorage.setItem("WEDDING_EVENT_CFG_" + state.currentEventId, JSON.stringify(state.activeConfig));
+          }
           localStorage.setItem("WEDDING_EVENTS_REGISTRY", JSON.stringify(state.events));
-          localStorage.setItem("WEDDING_EVENT_CFG_" + state.currentEventId, JSON.stringify(state.activeConfig));
         } catch (e) {}
 
         // Langsung perbarui tampilan visual seketika (Instant UI Update)
@@ -1906,8 +1874,9 @@
             }
           }
           try {
-            localStorage.setItem("WEDDING_ALL_PHOTOS_LABEL", allPhotosLabel);
-            localStorage.setItem("WEDDING_SAVED_CONFIG", JSON.stringify(state.activeConfig));
+            if (state.currentEventId) {
+              localStorage.setItem("WEDDING_EVENT_CFG_" + state.currentEventId, JSON.stringify(state.activeConfig));
+            }
             if (Array.isArray(state.events)) {
               localStorage.setItem("WEDDING_EVENTS_REGISTRY", JSON.stringify(state.events));
             }

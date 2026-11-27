@@ -394,48 +394,7 @@ function setupTargetSpreadsheetDatabase() {
     sheetEvents.setFrozenRows(1);
   }
 
-  // Jika data masih kosong (hanya ada header), masukkan ke-3 event aktif default
-  if (sheetEvents.getLastRow() <= 1) {
-    var defaultEvents = [
-      [
-        "andre-fayola-281",
-        "Andre & Fayola",
-        "22 November 2026",
-        "UPPERHILLS CONVENTION HALLS",
-        "https://gallery.runway.my.id/?event=andre-fayola-281",
-        "1qCHAv1hTfsnUQ5g6iHFCVkM3x60vw4uh",
-        "", "",
-        "",
-        "",
-        "Aktif"
-      ],
-      [
-        "wilson-felicia-133",
-        "Wilson & Felicia",
-        "16 November 2026",
-        "UpperHills Convention Hall, Makassar",
-        "https://gallery.runway.my.id/?event=wilson-felicia-133",
-        "1B1HyALBKEetXRoakAZuZ3iZYUeEsnjU5",
-        "", "",
-        "",
-        "",
-        "Aktif"
-      ],
-      [
-        "tommy-natasha-594",
-        "Tommy & Natasha",
-        "Rabu, 25 November 2026",
-        "UpperHills Convention Hall, Makassar",
-        "https://gallery.runway.my.id/?event=tommy-natasha-594",
-        "",
-        "", "",
-        "",
-        "",
-        "Aktif"
-      ]
-    ];
-    sheetEvents.getRange(2, 1, defaultEvents.length, eventHeaders[0].length).setValues(defaultEvents);
-  }
+  // Biarkan Daftar_Acara kosong jika belum ada event yang dibuat di database (100% tanpa hardcode)
 
   sheetEvents.setColumnWidth(1, 180);
   sheetEvents.setColumnWidth(2, 220);
@@ -831,55 +790,11 @@ function syncAllEventsToSheet() {
     evList = [];
   }
 
-  var defaultCanonicalEvents = [
-    {
-      id: "andre-fayola-281",
-      name: "Andre & Fayola",
-      date: "22 November 2026",
-      venue: "UPPERHILLS CONVENTION HALLS",
-      homeUrl: "https://gallery.runway.my.id/?event=andre-fayola-281",
-      driveFolderId: "1qCHAv1hTfsnUQ5g6iHFCVkM3x60vw4uh",
-      photoboothUrl: "", customCategories: [],
-      frameImageUrl: "",
-      logoUrl: "",
-      status: "Aktif"
-    },
-    {
-      id: "wilson-felicia-133",
-      name: "Wilson & Felicia",
-      date: "16 November 2026",
-      venue: "UpperHills Convention Hall, Makassar",
-      homeUrl: "https://gallery.runway.my.id/?event=wilson-felicia-133",
-      driveFolderId: "1B1HyALBKEetXRoakAZuZ3iZYUeEsnjU5",
-      photoboothUrl: "", customCategories: [],
-      frameImageUrl: "",
-      logoUrl: "https://drive.google.com/file/d/1tsZZc6y_0xiCVWunfPiEN_eQdAsjJP_B/view?usp=drivesdk",
-      EVENT_LOGO_URL: "https://drive.google.com/file/d/1tsZZc6y_0xiCVWunfPiEN_eQdAsjJP_B/view?usp=drivesdk",
-      status: "Aktif"
-    },
-    {
-      id: "tommy-natasha-594",
-      name: "Tommy & Natasha",
-      date: "Rabu, 25 November 2026",
-      venue: "UpperHills Convention Hall, Makassar",
-      homeUrl: "https://gallery.runway.my.id/?event=tommy-natasha-594",
-      driveFolderId: "",
-      photoboothUrl: "", customCategories: [],
-      frameImageUrl: "",
-      logoUrl: "",
-      status: "Aktif"
-    }
-  ];
-
-  // Pastikan seluruh 3 event kanonikal selalu ada dan terintegrasi
+  // Sinkronkan hanya event aktual dari database tanpa menyisipkan event hardcode
   var eventMap = {};
-  defaultCanonicalEvents.forEach(function(e) { eventMap[e.id] = Object.assign({}, e); });
   (evList || []).forEach(function(e) {
-    if (e && e.id && !String(e.id).startsWith("EVT-") && e.id !== "wilson-felicia") {
+    if (e && e.id) {
       eventMap[e.id] = Object.assign({}, eventMap[e.id] || {}, e);
-      if (e.id === "tommy-natasha-594" && (!eventMap[e.id].date || eventMap[e.id].date === "")) {
-        eventMap[e.id].date = "Rabu, 25 November 2026";
-      }
     }
   });
   evList = Object.keys(eventMap).map(function(k) { return eventMap[k]; });

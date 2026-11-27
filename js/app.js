@@ -107,7 +107,7 @@ function fetchGalleryData(forceRefresh, isSilent) {
           state.isAutoRefreshing = false;
           if (refreshIcon) refreshIcon.classList.remove("spin");
           console.error("Gagal memuat galeri:", err);
-          if (!isSilent) loadFallbackData("Gagal memuat data dari backend: " + (err.message || err));
+          if (!isSilent) renderPhotoGrid();
         });
       });
   } else {
@@ -122,7 +122,7 @@ function fetchGalleryData(forceRefresh, isSilent) {
       state.isAutoRefreshing = false;
       if (refreshIcon) refreshIcon.classList.remove("spin");
       console.error("Gagal memuat galeri:", err);
-      if (!isSilent) loadFallbackData("Gagal memuat data dari backend: " + (err.message || err));
+      if (!isSilent) renderPhotoGrid();
     });
   }
 }
@@ -218,30 +218,10 @@ function triggerActiveCategoryRefresh(forceRefresh, isSilent) {
 }
 
 function loadFallbackData(reason) {
+  // Dihapus fallback hardcode: pertahankan tampilan bersih sesuai data database saat ini
   const demoNotice = document.getElementById("demoNotice");
   if (demoNotice) demoNotice.style.display = "none";
-  const liveEventName = state.activeConfig.EVENT_NAME || GLOBAL_CONFIG.EVENT_NAME;
-  const liveEventDate = state.activeConfig.EVENT_DATE || GLOBAL_CONFIG.EVENT_DATE;
-  const liveEventVenue = state.activeConfig.EVENT_VENUE || GLOBAL_CONFIG.EVENT_VENUE;
-
-  handleGalleryResponse({
-    isDemo: false,
-    config: {
-      EVENT_NAME: liveEventName,
-      COUPLE_NAME: liveEventName,
-      EVENT_DATE: liveEventDate,
-      EVENT_VENUE: liveEventVenue,
-      SUBTITLE: state.activeConfig.SUBTITLE || GLOBAL_CONFIG.SUBTITLE || "",
-      WELCOME_MESSAGE: state.activeConfig.WELCOME_MESSAGE || GLOBAL_CONFIG.WELCOME_MESSAGE || "",
-      DRIVE_FOLDER_ID: state.activeConfig.DRIVE_FOLDER_ID || GLOBAL_CONFIG.DRIVE_FOLDER_ID || "",
-      SLIDESHOW_INTERVAL_SEC: parseInt(state.activeConfig.SLIDESHOW_INTERVAL_SEC, 10) || 4,
-      FRAME_IMAGE_URL: state.activeConfig.FRAME_IMAGE_URL || GLOBAL_CONFIG.FRAME_IMAGE_URL || "",
-      SPREADSHEET_ID: state.activeConfig.SPREADSHEET_ID || GLOBAL_CONFIG.SPREADSHEET_ID || "",
-      SPREADSHEET_URL: state.activeConfig.SPREADSHEET_URL || GLOBAL_CONFIG.SPREADSHEET_URL || ""
-    },
-    categories: [state.allPhotosLabel || "Semua Foto"],
-    photos: []
-  }, false);
+  renderPhotoGrid();
 }
 
 function startLiveAutoRefresh() {
@@ -292,24 +272,8 @@ function syncFromSpreadsheetGViz(callback) {
               state.adminPin = sheetMap.ADMIN_PIN;
             }
           }
-          if (sheetMap.WELCOME_MESSAGE) {
-            state.activeConfig.WELCOME_MESSAGE = sheetMap.WELCOME_MESSAGE;
-          }
-          if (sheetMap.SUBTITLE) {
-            state.activeConfig.SUBTITLE = sheetMap.SUBTITLE;
-          }
-          if (sheetMap.FOOTER_MESSAGE) {
-            state.activeConfig.FOOTER_MESSAGE = sheetMap.FOOTER_MESSAGE;
-          }
-          if (sheetMap.FRAME_IMAGE_URL) {
-            state.activeConfig.FRAME_IMAGE_URL = sheetMap.FRAME_IMAGE_URL;
-          }
-          if (sheetMap.ALL_PHOTOS_LABEL) {
-            state.activeConfig.ALL_PHOTOS_LABEL = sheetMap.ALL_PHOTOS_LABEL;
-            state.allPhotosLabel = sheetMap.ALL_PHOTOS_LABEL;
-          }
 
-          // Simpan sheetMap untuk pengayaan multi-event di langkah berikutnya
+          // Simpan sheetMap hanya untuk referensi metadata sistem (tidak menimpa setting custom per-event)
           state._sheetSettingsMap = sheetMap;
         }
       } catch (eP) {}
@@ -374,9 +338,7 @@ function syncFromSpreadsheetGViz(callback) {
             const cleanLogo = (extraEv.logoUrl || extraEv.EVENT_LOGO_URL) || (rowCells[logoIdx] ? String(rowCells[logoIdx].v || '').trim() : '');
             const cleanFrame = (extraEv.frameImageUrl && String(extraEv.frameImageUrl).trim())
               ? String(extraEv.frameImageUrl).trim()
-              : ((rowCells[frameIdx] && String(rowCells[frameIdx].v || '').trim())
-                  ? String(rowCells[frameIdx].v).trim()
-                  : (sheetMap.FRAME_IMAGE_URL || state.activeConfig.FRAME_IMAGE_URL || ''));
+              : (rowCells[frameIdx] ? String(rowCells[frameIdx].v || '').trim() : '');
             // KUNCI ISOLASI MUTLAK: Tautan Photobooth hanya milik event yang bersangkutan (Anti-Kross 100%)
             const cleanPb = (extraEv.photoboothUrl && String(extraEv.photoboothUrl).trim())
               ? String(extraEv.photoboothUrl).trim()
@@ -409,11 +371,6 @@ function syncFromSpreadsheetGViz(callback) {
               ? String(extraEv.driveFolderId || '').trim()
               : (rowCells[driveIdx] ? String(rowCells[driveIdx].v || '').trim() : '');
 
-            // Proteksi anti-duplikasi: Jika event bukan Andre & Fayola, jangan biarkan folder ID Andre & Fayola bocor masuk
-            if (evId !== "andre-fayola-281" && cleanDrive === "1qCHAv1hTfsnUQ5g6iHFCVkM3x60vw4uh") {
-              cleanDrive = (extraEv.driveFolderId && extraEv.driveFolderId !== "1qCHAv1hTfsnUQ5g6iHFCVkM3x60vw4uh") ? extraEv.driveFolderId : "";
-            }
-
             sheetEvs.push({
               id: evId,
               name: rowCells[nameIdx] ? String(rowCells[nameIdx].v || '').trim() : (extraEv.name || evId),
@@ -426,16 +383,14 @@ function syncFromSpreadsheetGViz(callback) {
               frameImageUrl: cleanFrame,
               logoUrl: cleanLogo,
               EVENT_LOGO_URL: cleanLogo,
-              subtitle: extraEv.subtitle || sheetMap.SUBTITLE || "The Wedding Gallery & Precious Memories",
-              welcomeMessage: extraEv.welcomeMessage || sheetMap.WELCOME_MESSAGE || "Terima kasih atas kehadiran, doa restu, dan kehangatan keluarga serta sahabat terkasih. Silakan nikmati dan unduh momen bahagia kebersamaan kita.",
-              footerMessage: extraEv.footerMessage || sheetMap.FOOTER_MESSAGE || "Diabadikan dengan cinta\nTerima kasih atas doa restunya.",
+              subtitle: extraEv.subtitle !== undefined ? extraEv.subtitle : "",
+              welcomeMessage: extraEv.welcomeMessage !== undefined ? extraEv.welcomeMessage : "",
+              footerMessage: extraEv.footerMessage !== undefined ? extraEv.footerMessage : "",
               allPhotosLabel: (extraEv.allPhotosLabel && extraEv.allPhotosLabel !== 'undefined' && String(extraEv.allPhotosLabel).trim())
                 ? String(extraEv.allPhotosLabel).trim()
                 : ((rowCells[allLabelIdx] && String(rowCells[allLabelIdx].v || '').trim())
                     ? String(rowCells[allLabelIdx].v).trim()
-                    : ((evId === (getActiveEventIdFromUrl() || state.currentEventId || sheetMap.ACTIVE_EVENT_ID) && sheetMap.ALL_PHOTOS_LABEL)
-                        ? sheetMap.ALL_PHOTOS_LABEL
-                        : "Semua Foto")),
+                    : "Semua Foto"),
               status: rowCells[statusIdx] ? String(rowCells[statusIdx].v || 'Aktif').trim() : (extraEv.status || 'Aktif')
             });
           }
@@ -479,17 +434,17 @@ function syncFromSpreadsheetGViz(callback) {
         state.activeConfig.EVENT_LOGO_URL = matchedEv.logoUrl || "";
         state.activeConfig.logoUrl = matchedEv.logoUrl || "";
         state.activeConfig.DRIVE_FOLDER_ID = matchedEv.driveFolderId || "";
-        // Kunci isolasi Photobooth: Hanya ambil tautan milik event aktif (DILARANG mengambil sheetMap global event lain)
+        // Kunci isolasi Photobooth & Setting Custom: Murni milik event aktif (tanpa fallback global)
         const activePbUrl = (matchedEv.photoboothUrl && String(matchedEv.photoboothUrl).trim()) || "";
         state.activeConfig.PHOTOBOOTH_URL = activePbUrl;
-        state.activeConfig.FRAME_IMAGE_URL = matchedEv.frameImageUrl || sheetMap.FRAME_IMAGE_URL || state.activeConfig.FRAME_IMAGE_URL || "";
+        state.activeConfig.FRAME_IMAGE_URL = matchedEv.frameImageUrl || "";
         state.activeConfig.HOME_URL = matchedEv.homeUrl || (window.location.origin + window.location.pathname + "?event=" + encodeURIComponent(matchedEv.id));
 
-        state.activeConfig.SUBTITLE = matchedEv.subtitle || sheetMap.SUBTITLE || state.activeConfig.SUBTITLE || "The Wedding Gallery & Precious Memories";
-        state.activeConfig.WELCOME_MESSAGE = matchedEv.welcomeMessage || sheetMap.WELCOME_MESSAGE || state.activeConfig.WELCOME_MESSAGE || "Terima kasih atas kehadiran, doa restu, dan kehangatan keluarga serta sahabat terkasih. Silakan nikmati dan unduh momen bahagia kebersamaan kita.";
-        state.activeConfig.FOOTER_MESSAGE = matchedEv.footerMessage || sheetMap.FOOTER_MESSAGE || state.activeConfig.FOOTER_MESSAGE || "Diabadikan dengan cinta\nTerima kasih atas doa restunya.";
+        state.activeConfig.SUBTITLE = matchedEv.subtitle || "";
+        state.activeConfig.WELCOME_MESSAGE = matchedEv.welcomeMessage || "";
+        state.activeConfig.FOOTER_MESSAGE = matchedEv.footerMessage || "";
 
-        if (Array.isArray(matchedEv.customCategories) && matchedEv.customCategories.length > 0) {
+        if (Array.isArray(matchedEv.customCategories)) {
           if (activePbUrl) {
             matchedEv.customCategories.forEach(function(c) {
               if (c && (c.isPhotobooth || c.id === 'special_photobooth' || String(c.name || '').toLowerCase().includes('photobooth'))) {
@@ -499,9 +454,12 @@ function syncFromSpreadsheetGViz(callback) {
           }
           state.activeConfig.CUSTOM_CATEGORIES = matchedEv.customCategories;
           state.customCategories = matchedEv.customCategories;
+        } else {
+          state.activeConfig.CUSTOM_CATEGORIES = [];
+          state.customCategories = [];
         }
 
-        const effectiveAllLabel = matchedEv.allPhotosLabel || sheetMap.ALL_PHOTOS_LABEL || state.allPhotosLabel || "Semua Foto";
+        const effectiveAllLabel = matchedEv.allPhotosLabel || "Semua Foto";
         state.activeConfig.ALL_PHOTOS_LABEL = effectiveAllLabel;
         state.allPhotosLabel = effectiveAllLabel;
 
