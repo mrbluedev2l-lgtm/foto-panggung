@@ -1014,8 +1014,13 @@
         altImg.crossOrigin = "anonymous";
         altImg.onload = function() { callback(altImg); };
         altImg.onerror = function() {
-          // Tidak lagi lewat /api/download-proxy untuk tampilan (menghemat Fast Origin Transfer)
-          if (errCallback) errCallback();
+          const proxyImg = new Image();
+          proxyImg.crossOrigin = "anonymous";
+          proxyImg.onload = function() { callback(proxyImg); };
+          proxyImg.onerror = function() {
+            if (errCallback) errCallback();
+          };
+          proxyImg.src = "/api/download-proxy?url=" + encodeURIComponent(effectiveUrl);
         };
         altImg.src = "https://drive.google.com/thumbnail?id=" + fileId + "&sz=w4000";
       };
